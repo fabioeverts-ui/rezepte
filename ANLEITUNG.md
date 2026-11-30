@@ -103,23 +103,22 @@ Supabase schickt bei der Registrierung eine Bestätigungs-Mail. Damit der Link i
 
 ---
 
-## 5. Rezepte importieren
+## 5. Rezepte hinzufügen
 
-**Android:** In Instagram beim Beitrag auf **Teilen** tippen und **Rezepte** auswählen. Die App holt die Beschreibung und das Foto.
+Tippe in der Rezeptliste auf **+**. Es gibt drei Möglichkeiten:
 
-**iPhone:**
-1. In Instagram auf **⋯** bzw. Teilen tippen und **Link kopieren** wählen.
-2. In der Rezepte-App auf **+** → **Importieren** → **Aus Zwischenablage einfügen** → **Rezept erkennen**.
+**🔗 Import Link**
+- **Rezept-Webseiten** (Fooby, Betty Bossi, Chefkoch, Swissmilk …): Den Link einfügen (Knopf **📋 Einfügen** neben «Link») und auf **Rezept erkennen** tippen. Zutaten, Schritte, Portionen und Bild kommen meist vollständig.
+- **Instagram:** Link einfügen und **zusätzlich den Beschreibungstext** (Text im Beitrag lange antippen → kopieren → **📋 Einfügen** neben «Text»). Instagram gibt den Text oft nicht automatisch heraus.
+- **Android:** In Instagram auf **Teilen** tippen und **Rezepte** wählen, dann öffnet sich der Import direkt.
 
-**Wenn der Link nicht alles liefert:** Instagram gibt die Beschreibung manchmal nur gekürzt oder gar nicht heraus. Dann den Beschreibungstext des Beitrags lange antippen, kopieren und in das Feld **Text** einfügen. Zusammen mit dem Link wird zusätzlich das Foto geholt.
+**📷 Import Foto** (Kochbuch, handgeschriebene Rezepte)
+- Optional ein **Rezeptbild** aufnehmen oder wählen, z. B. das Original.
+- **iPhone:** Auf **📷 Scannen** tippen, dann **nochmals ins Feld «Text»** tippen und **«Text scannen»** wählen (je nach iOS unter «Automatisch ausfüllen»). Die Kamera öffnet sich direkt in der App. Wenn der Text gelb markiert ist, auf **«Einsetzen»** tippen.
+- **Android:** **📷 Scannen** zeigt, wie du den Text mit Google Lens kopierst. Danach **📋 Text einfügen**.
+- Dann auf **Rezept erkennen** tippen. Die App ordnet den Text in Titel, Zutaten und Schritte, auch bei Anweisungen zwischen den Zutaten wie «steifschlagen».
 
-**Handschriftliche Rezepte und Kochbücher (Foto):** Unter **Importieren** auf **📷 Von Foto** tippen. Die App erklärt die Schritte passend zu deinem Handy:
-- **iPhone:** Ins Feld **Text** tippen → **«Text scannen»** → Kamera aufs Rezept halten → **«Einsetzen»**. Alternativ den Text in der Fotos-App markieren und kopieren.
-- **Android:** Foto in Google Fotos öffnen → **Lens** → **Text** → **Alles auswählen** → **Kopieren** → in der App **📋 Einfügen**.
-
-Das Foto des Originals kannst du dort gleich als Rezeptbild übernehmen.
-
-**Rezept-Webseiten** (Fooby, Betty Bossi, Chefkoch, Swissmilk …): Einfach den Link einfügen. Zutaten, Schritte, Portionen und Foto werden meist vollständig übernommen.
+**✏️ Neu:** Ein leeres Formular, um das Rezept von Hand einzutippen.
 
 Nach dem Erkennen siehst du immer zuerst das Formular. Dort kannst du alles prüfen, Kategorien wählen und speichern.
 
@@ -152,7 +151,7 @@ Das Passwort liegt nur verschlüsselt in Supabase. Es steht nicht in der App und
 
 **Hast du die Datenbank schon früher eingerichtet?** Dann im Supabase-**SQL Editor** den kompletten Inhalt von `supabase/schema.sql` noch einmal einfügen und **Run** klicken. Bestehende Rezepte bleiben erhalten, es kommen nur die neuen Tabellen und Felder dazu.
 
-- **Wochenplan** (Tab unten): Mit **＋** legst du Rezepte auf einen Tag und stellst mit **− / +** die Portionen ein. Über **🛒 Einkauf für diese Woche** werden alle Zutaten zusammengezählt und an Bring! geschickt, z. B. ergeben 1 Zwiebel + 1 Zwiebel «2». Im Rezept selbst kannst du über **📅 Planen** direkt einen Tag wählen.
+- **Wochenplan** (Tab unten): Jeder Tag lässt sich mit einem Tipp auf- und zuklappen. Zugeklappt zeigt er, was geplant ist. Mit **＋** legst du Rezepte auf einen Tag und stellst mit **− / +** die Portionen ein. Über **🛒 Einkauf für diese Woche** werden alle Zutaten zusammengezählt und an Bring! geschickt, z. B. ergeben 1 Zwiebel + 1 Zwiebel «2». Im Rezept selbst kannst du über **📅 Planen** direkt einen Tag wählen.
 - **Kochmodus:** Im Rezept auf **👩‍🍳 Kochmodus** tippen. Du siehst einen Schritt pro Bildschirm, wischst oder tippst auf **Weiter**, und der Bildschirm bleibt an.
 - **Timer:** Zeitangaben wie «20 Min.» sind antippbar und starten einen Timer. Die Timer laufen oben weiter, auch wenn du die Seite wechselst. Am Ende piepst es, auf Android vibriert das Handy, und die App sagt den Timer an. Wichtig: Die App muss dafür offen bleiben. Bei gesperrtem Handy meldet sich der Timer erst beim Entsperren.
 - **Vorlesen:** **🔊** liest den aktuellen Schritt vor. Mit «Jeden Schritt automatisch vorlesen» liest die App bei jedem Weiterblättern vor.

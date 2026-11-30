@@ -169,7 +169,7 @@ function route() {
     case 'r': return renderDetail(id);
     case 'edit': return renderEdit(id);
     case 'new': return renderEdit(null);
-    case 'import': return renderImport();
+    case 'import': return renderImport(id);
     case 'categories': return renderCategories();
     case 'more': return renderMore();
     default: return renderList();
@@ -239,8 +239,9 @@ function renderList() {
     renderGrid();
   };
   $('#fab').onclick = () => openSheet([
-    ['📥 Importieren (Instagram, Webseite, Text)', () => go('#/import')],
-    ['✏️ Neues Rezept von Hand', () => go('#/new')],
+    ['🔗  Import Link', () => go('#/import')],
+    ['📷  Import Foto', () => go('#/import/foto')],
+    ['✏️  Neu', () => { state.draft = null; go('#/new'); }],
   ]);
   renderGrid();
 }
@@ -541,48 +542,6 @@ function openBring(items, subtitle = '') {
 const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const isAndroid = /Android/i.test(navigator.userAgent);
 
-function openPhotoHelp(textarea, onPhoto, onPaste) {
-  const ios = `
-    <h3>So geht's auf dem iPhone</h3>
-    <ol>
-      <li>Rezept fotografieren (oder ein vorhandenes Foto nehmen).</li>
-      <li>Foto in der <b>Fotos</b>-App öffnen und unten rechts auf das <b>Text-Symbol</b> tippen (Rahmen mit Linien) – der Text wird markiert.</li>
-      <li><b>«Alle kopieren»</b> bzw. Text lange antippen → <b>«Alle auswählen»</b> → <b>«Kopieren»</b>.</li>
-      <li>Zurück in diese App und unten auf <b>«📋 Kopierten Text einfügen»</b> tippen.</li>
-    </ol>
-    <p class="muted small">Alternative: ins Feld «Text» tippen, nochmals tippen und <b>«Text scannen»</b> wählen (je nach iOS-Version unter «Automatisch ausfüllen»), dann die Kamera aufs Rezept halten.</p>`;
-  const android = `
-    <h3>So geht's auf Android</h3>
-    <ol>
-      <li>Rezept fotografieren (oder ein vorhandenes Foto nehmen).</li>
-      <li>Foto in <b>Google Fotos</b> öffnen und auf <b>«Lens»</b> tippen.</li>
-      <li><b>«Text»</b> wählen → <b>«Alles auswählen»</b> → <b>«Kopieren»</b>.</li>
-      <li>Zurück in diese App und unten auf <b>«📋 Kopierten Text einfügen»</b> tippen.</li>
-    </ol>`;
-  const s = $('#sheet');
-  s.innerHTML = `
-    <div class="sheet-panel help-panel">
-      <b>Rezept von Foto übernehmen</b>
-      <p class="muted small">Die Texterkennung deines Handys liest das Foto – auch gut lesbare Handschrift. Die App ordnet den Text danach in Titel, Zutaten und Schritte; im Formular kannst du alles korrigieren.</p>
-      <div class="help-body">${isAndroid ? android : isIOS ? ios : ios + android}</div>
-      <label class="btn" id="help-photo">🖼 Foto des Originals als Rezeptbild behalten
-        <input type="file" accept="image/*" hidden id="help-file">
-      </label>
-      <button class="btn primary" id="help-paste">📋 Kopierten Text einfügen</button>
-      <button class="sheet-item cancel" id="help-ok">Schliessen</button>
-    </div>`;
-  s.classList.add('show');
-  const close = () => s.classList.remove('show');
-  s.onclick = e => { if (e.target === s) close(); };
-  $('#help-file').onchange = async e => {
-    const file = e.target.files[0]; if (!file) return;
-    try { state.importPhoto = await compressImage(file); onPhoto(); toast('Foto übernommen ✓'); }
-    catch (err) { toast(errMsg(err)); }
-  };
-  $('#help-ok').onclick = close;
-  $('#help-paste').onclick = async () => { close(); await onPaste?.(true); };
-}
-
 // ---------------- Bearbeiten ----------------
 function renderEdit(id) {
   const existing = id ? state.recipes.find(x => x.id === id) : null;
@@ -772,53 +731,104 @@ function renderEdit(id) {
 }
 
 // ---------------- Import ----------------
-function renderImport() {
-  setBar({ back: '#/', title: 'Importieren' });
+function renderImport(mode) {
+  const foto = mode === 'foto';
+  setBar({ back: '#/', title: foto ? 'Import Foto' : 'Import Link' });
   const pre = state.sharePrefill || {};
   view.innerHTML = `
     <form class="card-form" id="imp">
-      <p class="muted">Link von Instagram oder einer Rezept-Webseite einfügen – oder den Beschreibungstext des Beitrags. Beides zusammen geht auch (dann wird zusätzlich das Foto geholt).</p>
-      <div class="row2">
-        <button type="button" class="btn" id="paste">📋 Einfügen</button>
-        <button type="button" class="btn" id="photo-help">📷 Von Foto</button>
+      ${foto ? `
+        <p class="muted small">Die Texterkennung deines Handys liest das Rezept – gedruckt oder gut lesbar von Hand geschrieben. Die App ordnet den Text danach in Titel, Zutaten und Schritte.</p>
+        <div class="field">
+          <div class="lbl-row"><span class="lbl">Rezeptbild <small class="muted">optional, z. B. das Original</small></span></div>
+          <div class="imp-photo" id="imp-photo">
+            <div class="imp-photo-thumb" id="imp-photo-thumb">🖼</div>
+            <label class="btn small" id="imp-photo-pick"><span id="imp-pick-txt">📷 Foto aufnehmen / wählen</span><input type="file" accept="image/*" hidden id="imp-file"></label>
+            <button type="button" class="btn link small" id="imp-photo-rm" hidden>Entfernen</button>
+          </div>
+        </div>` : `
+        <p class="muted small">Link von Instagram oder einer Rezept-Webseite einfügen. Bei Instagram zusätzlich den Beschreibungstext einfügen – dann klappt es am zuverlässigsten.</p>
+        <div class="field">
+          <div class="lbl-row"><span class="lbl">Link</span><button type="button" class="chip-btn" data-paste="url">📋 Einfügen</button></div>
+          <input name="url" type="url" inputmode="url" placeholder="https://www.instagram.com/p/…" value="${esc(pre.url || '')}">
+        </div>
+        <div class="imp-photo" id="imp-photo" hidden>
+          <div class="imp-photo-thumb" id="imp-photo-thumb"></div>
+          <span class="small">Bild wird übernommen</span>
+          <button type="button" class="btn link small" id="imp-photo-rm">Entfernen</button>
+        </div>`}
+      <div class="field">
+        <div class="lbl-row">
+          <span class="lbl">Text${foto ? '' : ' <small class="muted">optional</small>'}</span>
+          ${foto ? `<button type="button" class="chip-btn primary" id="scan">📷 Scannen</button>` : ''}
+          <button type="button" class="chip-btn" data-paste="text">📋 Einfügen</button>
+        </div>
+        <div class="coach" id="coach" hidden></div>
+        <textarea name="text" rows="${foto ? 12 : 8}" placeholder="${foto ? 'Auf «📷 Scannen» tippen – oder kopierten Text einfügen…' : 'z. B. Instagram-Beschreibung einfügen…'}">${esc(pre.text || '')}</textarea>
       </div>
-      <div class="imp-photo" id="imp-photo" hidden>
-        <div class="imp-photo-thumb" id="imp-photo-thumb"></div>
-        <span class="small">Wird als Rezeptbild übernommen</span>
-        <button type="button" class="btn link small" id="imp-photo-rm">Entfernen</button>
-      </div>
-      <label>Link<input name="url" type="url" inputmode="url" placeholder="https://www.instagram.com/p/…" value="${esc(pre.url || '')}"></label>
-      <label>Text<textarea name="text" rows="9" placeholder="Rezepttext hier einfügen…">${esc(pre.text || '')}</textarea></label>
+      ${foto ? '<input type="hidden" name="url" value="">' : ''}
       <button type="submit" class="btn primary" id="go">Rezept erkennen</button>
-      <p class="muted small">Tipp: Bei Instagram auf «…» bzw. «Teilen» → «Link kopieren». Wenn der Link nicht reicht, den Beschreibungstext lange antippen, kopieren und hier einfügen.</p>
+      ${foto ? '' : `<p class="muted small">Tipp: Bei Instagram auf «…» bzw. «Teilen» → «Link kopieren». Den Beschreibungstext lange antippen und kopieren.</p>`}
     </form>`;
   const f = $('#imp');
 
   const showImpPhoto = () => {
-    const box = $('#imp-photo');
-    box.hidden = !state.importPhoto;
-    if (state.importPhoto) $('#imp-photo-thumb').style.backgroundImage = `url("${URL.createObjectURL(state.importPhoto)}")`;
+    const thumb = $('#imp-photo-thumb'), rm = $('#imp-photo-rm');
+    if (!foto) $('#imp-photo').hidden = !state.importPhoto;
+    thumb.style.backgroundImage = state.importPhoto ? `url("${URL.createObjectURL(state.importPhoto)}")` : '';
+    thumb.textContent = state.importPhoto || !foto ? '' : '🖼';
+    rm.hidden = !state.importPhoto;
+    const pt = $('#imp-pick-txt'); if (pt) pt.textContent = state.importPhoto ? '📷 Ändern' : '📷 Foto aufnehmen / wählen';
   };
   showImpPhoto();
   $('#imp-photo-rm').onclick = () => { state.importPhoto = null; showImpPhoto(); };
-  const pasteClipboard = async (autoRun = false) => {
+  const file = $('#imp-file');
+  if (file) file.onchange = async e => {
+    const fl = e.target.files[0]; if (!fl) return;
+    try { state.importPhoto = await compressImage(fl); showImpPhoto(); } catch (err) { toast(errMsg(err)); }
+  };
+
+  // Einfügen direkt neben dem Feld
+  const pasteInto = async (target) => {
     try {
       const t = (await navigator.clipboard.readText()).trim();
       if (!t) return toast('Zwischenablage ist leer – zuerst den Text kopieren.');
       const url = (t.match(/https?:\/\/\S+/) || [])[0];
-      if (url && t.length - url.length < 15) f.url.value = url;
-      else { f.text.value = t; if (url && !f.url.value) f.url.value = url; }
-      if (autoRun && f.text.value.trim()) f.requestSubmit();
-    } catch { toast('Zugriff nicht möglich – bitte ins Feld «Text» tippen und «Einsetzen» wählen.'); f.text.focus(); }
+      if (target === 'url') {
+        if (url && t.length - url.length < 15) f.url.value = url;
+        else { f.url.value = url || ''; if (!url) return toast('Kein Link in der Zwischenablage.'); }
+      } else {
+        f.text.value = t;
+        if (!foto && url && !f.url.value) f.url.value = url;
+        hideCoach();
+      }
+    } catch {
+      toast('Zugriff auf die Zwischenablage nicht möglich – bitte ins Feld tippen und «Einsetzen» wählen.');
+      (target === 'url' ? f.url : f.text).focus();
+    }
   };
-  $('#photo-help').onclick = () => openPhotoHelp(f.text, showImpPhoto, pasteClipboard);
-  $('#paste').onclick = () => pasteClipboard(false);
+  $$('[data-paste]', f).forEach(b => b.onclick = () => pasteInto(b.dataset.paste));
+
+  // Scannen mit der Texterkennung des Handys
+  const coach = $('#coach');
+  const hideCoach = () => { if (coach) coach.hidden = true; };
+  f.text.addEventListener('input', hideCoach);
+  const sc = $('#scan');
+  if (sc) sc.onclick = () => {
+    if (isAndroid) return openLensHelp(() => pasteInto('text'));
+    coach.innerHTML = isIOS
+      ? `<b>👆 Tippe jetzt nochmals ins Feld</b> und wähle im Menü <b>«Text scannen»</b> (Symbol mit Rahmen; je nach iOS unter «Automatisch ausfüllen»). Kamera aufs Rezept halten, bis der Text gelb markiert ist, dann <b>«Einsetzen»</b>.`
+      : `Auf dem iPhone: ins Feld tippen → <b>«Text scannen»</b>. Auf Android: Text mit <b>Google Lens</b> kopieren und hier einfügen.`;
+    coach.hidden = false;
+    f.text.focus();
+    f.text.scrollIntoView({ block: 'center' });
+  };
 
   f.onsubmit = async e => {
     e.preventDefault();
-    const url = f.url.value.trim();
+    const url = (f.url?.value || '').trim();
     const text = f.text.value.trim();
-    if (!url && !text) return toast(state.importPhoto ? 'Bitte noch den Text einfügen (siehe «Von Foto»).' : 'Bitte Link oder Text einfügen.');
+    if (!url && !text) return toast(foto ? 'Bitte zuerst den Text scannen oder einfügen.' : 'Bitte einen Link oder Text einfügen.');
     const btn = $('#go');
     btn.disabled = true; btn.textContent = 'Wird erkannt…';
     try {
@@ -840,7 +850,29 @@ function renderImport() {
     }
   };
 
-  if (pre.url && !pre.text && !pre._tried) { pre._tried = true; f.requestSubmit(); }
+  if (!foto && pre.url && !pre.text && !pre._tried) { pre._tried = true; f.requestSubmit(); }
+}
+
+// Android: Texterkennung über Google Lens, danach einfügen
+function openLensHelp(onPaste) {
+  const s = $('#sheet');
+  s.innerHTML = `
+    <div class="sheet-panel help-panel">
+      <b>Text mit Google Lens erkennen</b>
+      <div class="help-body"><ol>
+        <li>Rezept mit der Kamera fotografieren oder ein Foto in <b>Google Fotos</b> öffnen.</li>
+        <li>Auf <b>«Lens»</b> tippen → <b>«Text»</b> → <b>«Alles auswählen»</b> → <b>«Kopieren»</b>.</li>
+        <li>Zurück in die App und unten auf <b>«📋 Text einfügen»</b> tippen.</li>
+      </ol>
+      <p class="muted small">Auf Samsung-Handys geht es oft auch direkt: ins Feld tippen und auf der Tastatur «Text extrahieren» wählen.</p></div>
+      <button class="btn primary" id="lens-paste">📋 Text einfügen</button>
+      <button class="sheet-item cancel" id="lens-x">Schliessen</button>
+    </div>`;
+  s.classList.add('show');
+  const close = () => s.classList.remove('show');
+  s.onclick = e => { if (e.target === s) close(); };
+  $('#lens-x').onclick = close;
+  $('#lens-paste').onclick = () => { close(); onPaste(); };
 }
 
 async function buildDraft(url, text) {
@@ -1041,7 +1073,17 @@ const fmtDay = d => d.toLocaleDateString('de-CH', { day: 'numeric', month: 'nume
 
 function planFactor(p, r) { return r.servings && p.servings ? p.servings / r.servings : 1; }
 
+// Auf-/zugeklappte Tage merken (pro Gerät); standardmässig ist nur «heute» offen
+let openDays = null;
+function loadOpenDays() {
+  if (openDays) return;
+  try { openDays = new Set(JSON.parse(localStorage.getItem('rezepte-open-days')) || []); } catch { openDays = new Set(); }
+  openDays.add(isoLocal(new Date()));
+}
+function saveOpenDays() { try { localStorage.setItem('rezepte-open-days', JSON.stringify([...openDays].slice(-60))); } catch { /* egal */ } }
+
 function renderPlan(weekIso) {
+  loadOpenDays();
   const mon = weekIso ? mondayOf(fromIso(weekIso)) : mondayOf(new Date());
   const days = [...Array(7)].map((_, i) => addDays(mon, i));
   const today = isoLocal(new Date());
@@ -1059,12 +1101,18 @@ function renderPlan(weekIso) {
       ${days.map((d, i) => {
         const iso = isoLocal(d);
         const items = inWeek.filter(p => p.day === iso);
+        const open = openDays.has(iso);
+        const names = items.map(p => state.recipes.find(x => x.id === p.recipe_id)?.title).filter(Boolean);
         return `
-        <section class="day ${iso === today ? 'today' : ''} ${iso < today ? 'past' : ''}">
-          <div class="day-head">
+        <section class="day ${iso === today ? 'today' : ''} ${iso < today ? 'past' : ''} ${open ? 'open' : ''}" data-iso="${iso}">
+          <div class="day-head" data-toggle="${iso}" role="button" aria-expanded="${open}">
+            <span class="chev">›</span>
             <b>${DAYS[i]}</b><span class="muted small">${fmtDay(d)}</span>
+            ${!open && items.length ? `<span class="day-count">${items.length}</span><span class="day-names">${esc(names.join(', '))}</span>` : '<span class="day-fill"></span>'}
             <button class="day-add" data-day="${iso}" aria-label="Rezept hinzufügen">＋</button>
           </div>
+          <div class="day-body">
+          ${items.length ? '' : '<div class="day-empty muted small">Noch nichts geplant</div>'}
           ${items.map(p => {
             const r = state.recipes.find(x => x.id === p.recipe_id);
             return `
@@ -1075,6 +1123,7 @@ function renderPlan(weekIso) {
               <button class="pi-del" data-act="del" aria-label="Entfernen">×</button>
             </div>`;
           }).join('')}
+          </div>
         </section>`;
       }).join('')}
     </div>
@@ -1085,10 +1134,18 @@ function renderPlan(weekIso) {
   $('#wnext').onclick = () => goWeek(addDays(mon, 7));
   const wt = $('#wtoday'); if (wt) wt.onclick = () => go('#/plan', true);
 
-  $$('.day-add').forEach(b => b.onclick = () => openRecipePicker({
+  $$('[data-toggle]').forEach(h => h.onclick = e => {
+    if (e.target.closest('.day-add')) return;
+    const iso = h.dataset.toggle;
+    openDays.has(iso) ? openDays.delete(iso) : openDays.add(iso);
+    saveOpenDays();
+    renderPlan(weekIso);
+  });
+
+  $$('.day-add').forEach(b => b.onclick = e => { e.stopPropagation(); openDays.add(b.dataset.day); saveOpenDays(); openRecipePicker({
     title: `${DAYS[days.findIndex(d => isoLocal(d) === b.dataset.day)]} – Rezept wählen`,
     onPick: r => addToPlan(r, b.dataset.day, r.servings || null, () => renderPlan(weekIso)),
-  }));
+  }); });
 
   $$('.plan-item').forEach(el => el.onclick = async e => {
     const act = e.target.closest('[data-act]')?.dataset.act; if (!act) return;

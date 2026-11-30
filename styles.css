@@ -365,3 +365,27 @@ html, body { overflow-x: clip; }
 .rnd-thumb { aspect-ratio: auto; height: min(28dvh, 220px); }
 
 .tr-btn { background: var(--accent-soft); border-color: transparent; }
+
+/* Import: Knöpfe neben den Feldbezeichnungen */
+.lbl-row { display: flex; align-items: center; gap: 8px; }
+.lbl-row .lbl { margin-right: auto; }
+.chip-btn { border: 1px solid var(--line); background: var(--card); color: var(--text); border-radius: 999px; padding: 5px 11px; font: inherit; font-size: .85rem; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.chip-btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.chip-btn:active { transform: scale(.97); }
+.coach { background: var(--accent-soft); border-radius: 12px; padding: 10px 12px; font-size: .9rem; line-height: 1.4; position: relative; }
+.coach::after { content: ''; position: absolute; left: 24px; bottom: -8px; border: 8px solid transparent; border-bottom: 0; border-top-color: var(--accent-soft); }
+.imp-photo-thumb { display: grid; place-items: center; font-size: 1.4rem; background-color: var(--card); border: 1px dashed var(--line); }
+.imp-photo .btn.small { flex: 1; }
+
+/* Wochenplan: aufklappbare Tage */
+.day-head { cursor: pointer; user-select: none; -webkit-user-select: none; align-items: center; min-height: 36px; }
+.chev { display: inline-block; color: var(--accent); font-size: 1.3rem; line-height: 1; width: 14px; transition: transform .15s; }
+.day.open .chev { transform: rotate(90deg); }
+.day-body { display: none; }
+.day.open .day-body { display: block; }
+.day-count { background: var(--accent); color: #fff; font-size: .75rem; font-weight: 700; border-radius: 999px; min-width: 20px; height: 20px; display: inline-grid; place-items: center; padding: 0 6px; }
+.day-names { flex: 1; min-width: 0; font-size: .85rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.day-fill { flex: 1; }
+.day-head .day-add { margin-left: 0; flex: none; }
+.day-empty { padding: 8px 0 2px 22px; }
+.day { min-width: 0; }
