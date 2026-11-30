@@ -541,37 +541,35 @@ function openBring(items, subtitle = '') {
 const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const isAndroid = /Android/i.test(navigator.userAgent);
 
-function openPhotoHelp(textarea, onPhoto) {
+function openPhotoHelp(textarea, onPhoto, onPaste) {
   const ios = `
-    <h3>iPhone: direkt hier scannen</h3>
+    <h3>So geht's auf dem iPhone</h3>
     <ol>
-      <li>Schliesse dieses Fenster und tippe ins Feld <b>Text</b>.</li>
-      <li>Tippe nochmals ins Feld. Im Menü erscheint <b>«Text scannen»</b> (Symbol mit Rahmen) – je nach iOS-Version unter <b>«Automatisch ausfüllen»</b>.</li>
-      <li>Kamera auf das Rezept halten, bis der Text markiert ist, dann <b>«Einsetzen»</b>.</li>
+      <li>Rezept fotografieren (oder ein vorhandenes Foto nehmen).</li>
+      <li>Foto in der <b>Fotos</b>-App öffnen und unten rechts auf das <b>Text-Symbol</b> tippen (Rahmen mit Linien) – der Text wird markiert.</li>
+      <li><b>«Alle kopieren»</b> bzw. Text lange antippen → <b>«Alle auswählen»</b> → <b>«Kopieren»</b>.</li>
+      <li>Zurück in diese App und unten auf <b>«📋 Kopierten Text einfügen»</b> tippen.</li>
     </ol>
-    <h3>Oder aus einem Foto</h3>
-    <ol>
-      <li>Foto in der <b>Fotos</b>-App öffnen, Text lange antippen.</li>
-      <li><b>«Alle auswählen»</b> → <b>«Kopieren»</b>.</li>
-      <li>Zurück hier auf <b>«📋 Einfügen»</b> tippen.</li>
-    </ol>`;
+    <p class="muted small">Alternative: ins Feld «Text» tippen, nochmals tippen und <b>«Text scannen»</b> wählen (je nach iOS-Version unter «Automatisch ausfüllen»), dann die Kamera aufs Rezept halten.</p>`;
   const android = `
-    <h3>Android: mit Google Lens</h3>
+    <h3>So geht's auf Android</h3>
     <ol>
-      <li>Foto in <b>Google Fotos</b> öffnen und auf <b>«Lens»</b> tippen – oder in der Kamera-App Lens starten.</li>
+      <li>Rezept fotografieren (oder ein vorhandenes Foto nehmen).</li>
+      <li>Foto in <b>Google Fotos</b> öffnen und auf <b>«Lens»</b> tippen.</li>
       <li><b>«Text»</b> wählen → <b>«Alles auswählen»</b> → <b>«Kopieren»</b>.</li>
-      <li>Zurück hier auf <b>«📋 Einfügen»</b> tippen.</li>
+      <li>Zurück in diese App und unten auf <b>«📋 Kopierten Text einfügen»</b> tippen.</li>
     </ol>`;
   const s = $('#sheet');
   s.innerHTML = `
     <div class="sheet-panel help-panel">
       <b>Rezept von Foto übernehmen</b>
-      <p class="muted small">Dein Handy erkennt den Text – auch gut lesbare Handschrift. Danach kannst du alles im Formular korrigieren.</p>
+      <p class="muted small">Die Texterkennung deines Handys liest das Foto – auch gut lesbare Handschrift. Die App ordnet den Text danach in Titel, Zutaten und Schritte; im Formular kannst du alles korrigieren.</p>
       <div class="help-body">${isAndroid ? android : isIOS ? ios : ios + android}</div>
       <label class="btn" id="help-photo">🖼 Foto des Originals als Rezeptbild behalten
         <input type="file" accept="image/*" hidden id="help-file">
       </label>
-      <button class="btn primary" id="help-ok">${isIOS ? 'Zum Textfeld' : 'Verstanden'}</button>
+      <button class="btn primary" id="help-paste">📋 Kopierten Text einfügen</button>
+      <button class="sheet-item cancel" id="help-ok">Schliessen</button>
     </div>`;
   s.classList.add('show');
   const close = () => s.classList.remove('show');
@@ -581,7 +579,8 @@ function openPhotoHelp(textarea, onPhoto) {
     try { state.importPhoto = await compressImage(file); onPhoto(); toast('Foto übernommen ✓'); }
     catch (err) { toast(errMsg(err)); }
   };
-  $('#help-ok').onclick = () => { close(); if (isIOS) { textarea.focus(); textarea.scrollIntoView({ block: 'center' }); } };
+  $('#help-ok').onclick = close;
+  $('#help-paste').onclick = async () => { close(); await onPaste?.(true); };
 }
 
 // ---------------- Bearbeiten ----------------
@@ -802,17 +801,18 @@ function renderImport() {
   };
   showImpPhoto();
   $('#imp-photo-rm').onclick = () => { state.importPhoto = null; showImpPhoto(); };
-  $('#photo-help').onclick = () => openPhotoHelp(f.text, showImpPhoto);
-
-  $('#paste').onclick = async () => {
+  const pasteClipboard = async (autoRun = false) => {
     try {
       const t = (await navigator.clipboard.readText()).trim();
-      if (!t) return toast('Zwischenablage ist leer.');
+      if (!t) return toast('Zwischenablage ist leer – zuerst den Text kopieren.');
       const url = (t.match(/https?:\/\/\S+/) || [])[0];
       if (url && t.length - url.length < 15) f.url.value = url;
       else { f.text.value = t; if (url && !f.url.value) f.url.value = url; }
-    } catch { toast('Zugriff nicht möglich – bitte ins Feld tippen und «Einsetzen» wählen.'); }
+      if (autoRun && f.text.value.trim()) f.requestSubmit();
+    } catch { toast('Zugriff nicht möglich – bitte ins Feld «Text» tippen und «Einsetzen» wählen.'); f.text.focus(); }
   };
+  $('#photo-help').onclick = () => openPhotoHelp(f.text, showImpPhoto, pasteClipboard);
+  $('#paste').onclick = () => pasteClipboard(false);
 
   f.onsubmit = async e => {
     e.preventDefault();

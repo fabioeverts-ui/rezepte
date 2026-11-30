@@ -49,8 +49,6 @@ function meta(html: string, prop: string): string | null {
   return null;
 }
 
-const BOT_UA = "facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)";
-
 async function getHtml(url: string, ua = UA): Promise<string> {
   try {
     const res = await fetch(url, {
@@ -101,15 +99,14 @@ async function instagram(url: string) {
     results.push({ text, image, via: "embed" });
   }
 
-  // 2) Vorschau-Daten, wie sie Link-Vorschauen sehen (Facebook-Crawler)
-  for (const ua of [BOT_UA, UA]) {
-    const html = await getHtml(url, ua);
+  // 2) Öffentliche Vorschau-Daten der Seite (falls Instagram sie ausliefert)
+  {
+    const html = await getHtml(url);
     let text = meta(html, "og:description") || meta(html, "description") || "";
     // "123 likes, 4 comments - user on 1. Mai: "Text"" -> nur den Text
     const q = text.match(/:\s*["“]([\s\S]*)["”]\.?\s*$/);
     if (q) text = q[1];
-    results.push({ text, image: meta(html, "og:image"), via: ua === BOT_UA ? "og-bot" : "og" });
-    if (text.length > 80) break;
+    results.push({ text, image: meta(html, "og:image"), via: "og" });
   }
 
   results.forEach((r) => console.log(`instagram via=${r.via} text=${r.text.length} image=${!!r.image}`));
@@ -151,7 +148,9 @@ function instructionsToText(ins: any): string {
       .map((s) => {
         if (typeof s === "string") return stripTags(s);
         if (s["@type"] === "HowToSection") {
-          const head = s.name ? `${stripTags(s.name)}:\n` : "";
+          const nm = stripTags(s.name || "");
+          const generic = /^(zubereitung|anleitung|instructions?|directions|method|preparation)$/i.test(nm);
+          const head = nm && !generic && ins.length > 1 ? `${nm}:\n` : "";
           return head + instructionsToText(s.itemListElement);
         }
         return stripTags(s.text || s.name || "");
@@ -163,11 +162,22 @@ function instructionsToText(ins: any): string {
   return "";
 }
 
+// Alle Knoten mit @id sammeln (für Verweise wie {"@id": "...#primaryimage"})
+const idIndex = new Map<string, any>();
+function indexIds(n: any) {
+  if (!n || typeof n !== "object") return;
+  if (Array.isArray(n)) return n.forEach(indexIds);
+  if (typeof n["@id"] === "string" && Object.keys(n).length > 1) idIndex.set(n["@id"], n);
+  Object.values(n).forEach(indexIds);
+}
+
 function pickImage(img: any): string | null {
   if (!img) return null;
-  if (typeof img === "string") return img;
-  if (Array.isArray(img)) return pickImage(img[0]);
-  return img.url || img.contentUrl || null;
+  if (typeof img === "string") return /^https?:/.test(img) && !img.includes("#") ? img : null;
+  if (Array.isArray(img)) { for (const i of img) { const r = pickImage(i); if (r) return r; } return null; }
+  if (img.url || img.contentUrl) return img.url || img.contentUrl;
+  if (img["@id"] && idIndex.has(img["@id"])) return pickImage({ ...idIndex.get(img["@id"]), "@id": undefined });
+  return null;
 }
 
 function parseYield(y: any): number | null {
@@ -233,7 +243,8 @@ Deno.serve(async (req) => {
       const data = JSON.parse(b[1].trim());
       const r = findRecipe(data);
       if (r) {
-        const imageUrl = pickImage(r.image);
+        idIndex.clear(); indexIds(data);
+        const imageUrl = pickImage(r.image) || meta(html, "og:image");
         return json({
           kind: "recipe",
           title: stripTags(r.name || ""),

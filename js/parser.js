@@ -6,7 +6,7 @@ const STEP_HEAD = /^[^\p{L}\d]*(zubereitung|anleitung|so geht'?s|so gehts|und so
 const BULLET = /^[\s\p{Extended_Pictographic}️‍⃣\-–—•*▪◦·✔✓☑►▶➡→>]+/u;
 const KEYCAP_NUM = /^\s*\d️?⃣\s*/u;
 const STEP_NUM = /^\s*(?:schritt|step)?\s*\d{1,2}\s*[.):\-–]\s+/iu;
-const UNIT = /^(?:\d+\s+)?(?:[\d½¼¾⅓⅔⅛.,\/\-–\s]+)\s*(?:g|gr|kg|mg|ml|cl|dl|l|el|tl|msp|prise|prisen|pr|stk|stück|bund|dose|dosen|pck|pkg|päckchen|packung|becher|tasse|tassen|cup|cups|tbsp|tsp|oz|lb|zehe|zehen|scheibe|scheiben|zweig|zweige|handvoll|stange|stangen)\b/iu;
+const UNIT = /^(?:\d+\s+)?(?:[\d½¼¾⅓⅔⅛.,\/\-–\s]+)\s*(?:g|gr|kg|mg|ml|cl|dl|l|el|tl|msp|prise|prisen|pr|stk|stück|bund|dose|dosen|pck|pkg|päckchen|packung|becher|tasse|tassen|cup|cups|tbsp|tsp|oz|lb|zehe|zehen|scheibe|scheiben|zweig|zweige|handvoll|stange|stangen|essl|esslöffel|teel|teelöffel|kfl|kl|kaffeelöffel|b|btl|beutel|glas|würfel|blatt|blätter)\b/iu;
 
 function cleanCaption(raw) {
   let t = String(raw || '').replace(/\r/g, '');
@@ -29,9 +29,106 @@ function looksLikeIngredient(line) {
   const s = stripBullet(line);
   if (!s || s.length > 80) return false;
   if (UNIT.test(s)) return true;
-  if (/^[\d½¼¾⅓⅔]/.test(s) && s.length < 50) return true;
+  // Zahl + Wort ("2 Eier", "1 gehäufter Kaffeelöffel"), aber nicht "6x"
+  if (/^[\d½¼¾⅓⅔⅛][\d½¼¾⅓⅔⅛.,\/\s\-–]*\s*\p{L}{2,}/u.test(s) && s.length < 50) return true;
   if (/^(?:etwas|wenig|nach belieben|salz|pfeffer|öl)\b/i.test(s) && s.length < 40) return true;
   return false;
+}
+
+// ---------- Hilfen für zeilenweise erkannten Text (Foto / Texterkennung) ----------
+
+const DIG = /[\d½¼¾⅓⅔⅛]/;
+const startsLower = l => /^\p{Ll}/u.test(l);
+
+// Kurze Anweisung zwischen Zutaten, z. B. "steifschlagen", "→ beigeben", "und beigeben"
+function isAction(line) {
+  const t = line.replace(/^\s*(?:→|->|=>|—|–|-)\s*/, '').trim();
+  if (!t || DIG.test(t)) return false;
+  const words = t.split(/\s+/);
+  if (words.length > 4) return false;
+  const last = words[words.length - 1].replace(/[.!,;]+$/, '');
+  return /^\p{Ll}/u.test(t) && /^\p{Ll}+en$/u.test(last);
+}
+const cleanAction = l => l.replace(/^\s*(?:→|->|=>|—|–|-)\s*/, '').replace(/[.!]+$/, '').trim();
+
+// Gehört diese Zeile noch zur vorherigen Zutat (Zeilenumbruch)?
+function isContinuation(line, prev) {
+  if (!prev || looksLikeIngredient(line) || isAction(line)) return false;
+  if (/^[(\[]/.test(line)) return true;
+  if (/^(oder|und|or|and)\b/i.test(line)) return true;
+  if (/[,\-–]\s*$/.test(prev) || /\b(und|oder|mit|aus|in|nach)\s*$/i.test(prev)) return true;
+  if ((prev.match(/\(/g) || []).length > (prev.match(/\)/g) || []).length) return true;
+  if (startsLower(line) && line.length <= 40) return true;
+  if (/^\p{Lu}\p{Ll}+$/u.test(line) && /(löffel|essl\.?|kfl\.?|tl\.?|el\.?|teel\.?|gehäufter|gestrichener)\s*$/i.test(prev)) return true;
+  return false;
+}
+
+// Zwischentitel ohne Doppelpunkt, z. B. "Kräutersalsa" vor weiteren Zutaten
+function isSubheading(line, next) {
+  return !!next && !DIG.test(line) && line.split(/\s+/).length <= 4 && /^\p{Lu}/u.test(line)
+    && !/[.!?]$/.test(line) && looksLikeIngredient(next);
+}
+
+function joinLine(prev, line) {
+  if (/\p{L}[-‐]$/u.test(prev) && startsLower(line)) return prev.replace(/[-‐]$/, '') + line;   // Trennstrich
+  return prev + ' ' + line;
+}
+
+// Umgebrochene Zeilen zu Sätzen/Absätzen zusammenfügen
+function joinWrapped(lines) {
+  const out = [];
+  for (const l of lines) {
+    const prev = out[out.length - 1];
+    const join = prev && !/[.!?:]$/.test(prev) && (
+      /\p{L}[-‐]$/u.test(prev) || /,$/.test(prev) ||
+      (prev.length >= 45 && (startsLower(l) || /^\d/.test(l) || /\s\p{Ll}+$/u.test(prev))));
+    if (join) out[out.length - 1] = joinLine(prev, l) + (isAction(l) && !/[.!?]$/.test(l) ? '.' : '');
+    else out.push(l);
+  }
+  return out;
+}
+
+function mergeIngredientLines(ing) {
+  const out = [];
+  ing.forEach((l, i) => {
+    if (out.length && !/:\s*$/.test(out[out.length - 1]) && isContinuation(l, out[out.length - 1])) {
+      out[out.length - 1] = joinLine(out[out.length - 1], l);
+    } else if (!/:\s*$/.test(l) && isSubheading(l, ing[i + 1]) && out.length) out.push(l.replace(/\s*$/, ':'));
+    else out.push(l);
+  });
+  return out;
+}
+
+const nameOf = l => splitIngredient(l).name.split(/\s*[(,]|\s+oder\s+/)[0].trim();
+const listDe = a => a.length > 1 ? a.slice(0, -1).join(', ') + ' und ' + a[a.length - 1] : a[0] || '';
+
+// Text ohne Überschriften Zeile für Zeile einordnen
+function structureLines(lines) {
+  const head = [], ing = [], steps = [];
+  let zone = 'head', group = [];
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (zone !== 'steps' && looksLikeIngredient(line)) { ing.push(line); group.push(ing.length - 1); zone = 'ing'; continue; }
+    if (zone === 'ing') {
+      const last = ing[ing.length - 1];
+      if (!/:\s*$/.test(last) && isContinuation(line, last)) { ing[ing.length - 1] = joinLine(last, line); continue; }
+      if (isSubheading(line, lines[i + 1])) { ing.push(line + ':'); continue; }
+      if (isAction(line)) {
+        let act = cleanAction(line);
+        while (i + 1 < lines.length && isAction(lines[i + 1])) {
+          const n = cleanAction(lines[++i]);
+          act += (/^(und|oder)\b/.test(n) ? ' ' : ', ') + n;
+        }
+        const names = group.map(k => nameOf(ing[k])).filter(Boolean);
+        steps.push(names.length ? `${listDe(names)} ${act}.` : act.charAt(0).toUpperCase() + act.slice(1) + '.');
+        group = [];
+        continue;
+      }
+      zone = 'steps';
+    }
+    if (zone === 'head') head.push(line); else steps.push(line);
+  }
+  return { head, ing, steps };
 }
 
 function findServings(text) {
@@ -99,24 +196,19 @@ export function parseRecipeText(raw) {
     ing = firstIng >= 0 ? before.slice(firstIng) : [];
     steps = lines.slice(sHead + 1);
   } else {
-    // Ohne Überschriften: Zeilen einzeln einordnen
-    const firstIng = lines.findIndex(looksLikeIngredient);
-    if (firstIng >= 0) {
-      head = lines.slice(0, firstIng);
-      let i = firstIng;
-      while (i < lines.length && (looksLikeIngredient(lines[i]) || /:\s*$/.test(lines[i]) && lines[i].length < 40)) {
-        ing.push(lines[i]); i++;
-      }
-      steps = lines.slice(i);
-    } else {
-      head = lines.slice(0, 1);
-      steps = lines.slice(1);
-    }
+    // Ohne Überschriften (z. B. abfotografiertes Rezept): Zeilen einzeln einordnen
+    if (lines.some(looksLikeIngredient)) ({ head, ing, steps } = structureLines(lines));
+    else { head = lines.slice(0, 1); steps = lines.slice(1); }
   }
+  ing = mergeIngredientLines(ing);
+  steps = joinWrapped(steps.filter(l => !/^(abbildung|foto|bild)\b.*(seite|rechts|links)/i.test(l) && !/^\d+\s*x$/i.test(l)));
 
-  // Kopfbereich: erste Zeile = Titel, Rest = Beschreibung (ohne Portionen/Zeit-Zeilen)
+  // Kopfbereich: erste Zeile = Titel (umgebrochene Titel zusammenfügen), Rest = Beschreibung
+  if (head.length > 1 && /\s\p{Ll}[\p{L}-]*,?$/u.test(head[0]) && head[1].length <= 50 && !DIG.test(head[1])) {
+    head.splice(0, 2, head[0] + ' ' + head[1]);
+  }
   const title = cleanTitle(head[0] || lines[0] || '');
-  const description = head.slice(1)
+  const description = joinWrapped(head.slice(1))
     .map(l => l.replace(/(?:zeit|dauer|time|portionen|servings|personen)\s*:\s*[^.!\n]*[.!]?/gi, '').trim())
     .filter(Boolean)
     .join('\n').trim();
@@ -125,7 +217,7 @@ export function parseRecipeText(raw) {
     title,
     description,
     ingredients: ing.map(stripBullet).filter(Boolean).join('\n'),
-    steps: steps.map(stripStepNum).filter(Boolean).join('\n'),
+    steps: steps.map(stripStepNum).filter(Boolean).map(l => l.charAt(0).toUpperCase() + l.slice(1)).join('\n'),
     servings,
     total_minutes,
     tags,
@@ -176,7 +268,7 @@ export function scaleLine(line, factor) {
 
 // ---------- Zutat in Artikel + Menge aufteilen (für Bring!) ----------
 
-const UNITS = 'g|gr|kg|mg|ml|cl|dl|l|liter|el|tl|msp|prise|prisen|pr|stk|stück|bund|dose|dosen|pck|pkg|päckchen|packung|packungen|becher|tasse|tassen|cup|cups|tbsp|tsp|oz|lb|zehe|zehen|scheibe|scheiben|zweig|zweige|handvoll|stange|stangen|glas|gläser|würfel|blatt|blätter|beutel|kopf|knolle|knollen';
+const UNITS = 'essl|esslöffel|teel|teelöffel|kfl|kl|kaffeelöffel|btl|g|gr|kg|mg|ml|cl|dl|l|liter|el|tl|msp|prise|prisen|pr|stk|stück|bund|dose|dosen|pck|pkg|päckchen|packung|packungen|becher|tasse|tassen|cup|cups|tbsp|tsp|oz|lb|zehe|zehen|scheibe|scheiben|zweig|zweige|handvoll|stange|stangen|glas|gläser|würfel|blatt|blätter|beutel|kopf|knolle|knollen';
 const UNIT_RE = new RegExp(`^(?:${UNITS})\\.?(?=\\s|$)`, 'i');
 
 export function splitIngredient(line) {
@@ -185,7 +277,7 @@ export function splitIngredient(line) {
   const m = s.match(QTY);
   if (m) {
     spec = m[0];
-    s = s.slice(m[0].length).trim();
+    s = s.slice(m[0].length).trim().replace(/^(?:gehäufte[rn]?|gestrichene[rn]?|grosse[rn]?|große[rn]?|kleine[rn]?)\s+(?=\S+\s)/i, a => { spec += ' ' + a.trim(); return ''; });
     const u = s.match(UNIT_RE);
     if (u) { spec += ' ' + u[0]; s = s.slice(u[0].length).trim(); }
   }

@@ -1,6 +1,6 @@
 // Service Worker: macht die App installierbar und offline startbar.
 // Bei Änderungen an der App die Versionsnummer erhöhen.
-const CACHE = 'rezepte-v7';
+const CACHE = 'rezepte-v8';
 const SHELL = [
   './', './index.html', './styles.css', './config.js', './manifest.webmanifest',
   './js/app.js', './js/api.js', './js/parser.js', './js/translate.js',
