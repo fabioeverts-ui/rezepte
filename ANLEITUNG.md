@@ -113,10 +113,10 @@ Tippe in der Rezeptliste auf **+**. Es gibt drei Möglichkeiten:
 - **Android:** In Instagram auf **Teilen** tippen und **Rezepte** wählen, dann öffnet sich der Import direkt.
 
 **📷 Import Foto** (Kochbuch, handgeschriebene Rezepte)
-- Optional ein **Rezeptbild** aufnehmen oder wählen, z. B. das Original.
-- **iPhone:** Auf **📷 Scannen** tippen, dann **nochmals ins Feld «Text»** tippen und **«Text scannen»** wählen (je nach iOS unter «Automatisch ausfüllen»). Die Kamera öffnet sich direkt in der App. Wenn der Text gelb markiert ist, auf **«Einsetzen»** tippen.
-- **Android:** **📷 Scannen** zeigt, wie du den Text mit Google Lens kopierst. Danach **📋 Text einfügen**.
-- Dann auf **Rezept erkennen** tippen. Die App ordnet den Text in Titel, Zutaten und Schritte, auch bei Anweisungen zwischen den Zutaten wie «steifschlagen».
+- **Foto aufnehmen oder wählen.** Das Foto erscheint gross in der App, und die Scan-Schritte starten automatisch.
+- **iPhone:** Den Finger **auf den Text im Foto** halten, bis er markiert wird → **«Alle auswählen»** → **«Kopieren»** → **«✓ Text übernehmen»**. Das ist die Texterkennung des iPhones (Live Text), keine KI.
+- **Android:** Das Foto gedrückt halten → **«Mit Google Lens suchen»** → **«Text»** → **«Alles auswählen»** → **«Kopieren»** und zurück in die App. Der Text wird übernommen, sonst **«✓ Text übernehmen»** tippen.
+- Danach startet die Rezept-Erkennung automatisch. Die App ordnet den Text in Titel, Zutaten und Schritte, auch bei Anweisungen zwischen den Zutaten wie «steifschlagen». Das Foto wird als Rezeptbild gespeichert.
 
 **✏️ Neu:** Ein leeres Formular, um das Rezept von Hand einzutippen.
 

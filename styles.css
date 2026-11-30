@@ -394,3 +394,10 @@ html, body { overflow-x: clip; }
 .coach::after { display: none; }
 textarea.scan-target { border: 2px solid var(--accent) !important; animation: scanpulse 1.4s ease-in-out infinite; }
 @keyframes scanpulse { 50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 25%, transparent); } }
+
+/* Import Foto: grosse Vorschau, in der die Handy-Texterkennung den Text markieren kann */
+.scan-pick { display: grid; place-items: center; min-height: 150px; border: 2px dashed var(--line); border-radius: 14px; background: var(--bg); font-weight: 600; color: var(--muted); cursor: pointer; text-align: center; padding: 16px; }
+.scan-wrap { position: relative; border-radius: 14px; overflow: hidden; background: #000; }
+.scan-wrap img { display: block; width: 100%; height: auto; max-height: 75dvh; object-fit: contain; -webkit-touch-callout: default; -webkit-user-select: auto; user-select: auto; }
+.scan-change { position: absolute; right: 8px; top: 8px; background: rgba(0,0,0,.55); color: #fff; font-size: .8rem; font-weight: 600; padding: 5px 10px; border-radius: 999px; cursor: pointer; }
+.scan-take { width: 100%; padding: 13px; border-color: var(--accent); color: var(--accent); }
