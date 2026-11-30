@@ -1,14 +1,16 @@
 // Service Worker: macht die App installierbar und offline startbar.
 // Bei Änderungen an der App die Versionsnummer erhöhen.
-const CACHE = 'rezepte-v10';
+const CACHE = 'rezepte-v11';
 const SHELL = [
-  './', './index.html', './styles.css', './config.js', './manifest.webmanifest',
-  './js/app.js', './js/api.js', './js/parser.js', './js/translate.js',
+  './', './index.html', './styles.css?v=11', './styles.css', './config.js', './manifest.webmanifest',
+  './js/app.js?v=11', './js/app.js', './js/api.js', './js/parser.js', './js/translate.js',
   './icons/icon-192.png', './icons/apple-touch-icon.png',
 ];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE)
+    .then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'no-store' }))))
+    .then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', e => {
@@ -34,10 +36,10 @@ self.addEventListener('fetch', e => {
     return;
   }
 
-  // Eigene Dateien: zuerst online (für Updates), sonst Cache
+  // Eigene Dateien: immer frisch vom Server (ohne HTTP-Zwischenspeicher), offline aus dem Cache
   if (url.origin === location.origin) {
     e.respondWith(
-      fetch(req).then(res => {
+      fetch(req, { cache: 'no-store' }).then(res => {
         const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); return res;
       }).catch(() => caches.match(req, { ignoreSearch: true }).then(hit => hit || caches.match('./index.html')))
     );

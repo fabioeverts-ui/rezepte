@@ -58,6 +58,7 @@ async function translateInto(target, lang, btn, { quiet = false } = {}) {
   } finally { if (btn) btn.textContent = label; }
 }
 
+const APP_VERSION = 11;
 const bar = $('#bar');
 const view = $('#view');
 
@@ -979,7 +980,7 @@ function renderMore() {
       <button class="btn" id="reload">↻ Daten neu laden</button>
       <button class="btn" id="backup">⬇︎ Backup herunterladen</button>
       ${state.api.demo ? '' : '<button class="btn danger" id="logout">Abmelden</button>'}
-      <p class="muted small">${state.recipes.length} Rezepte · ${state.categories.length} Kategorien</p>
+      <p class="muted small">${state.recipes.length} Rezepte · ${state.categories.length} Kategorien · App-Version ${APP_VERSION}</p>
     </div>`;
   $('#tremail').onchange = e => { state.settings.trEmail = e.target.value.trim(); saveSettings(); toast('Gespeichert ✓'); };
   $('#metric').onchange = e => { state.settings.metric = e.target.checked; saveSettings(); };
@@ -1678,7 +1679,18 @@ async function start() {
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible' && state.session && !location.hash.startsWith('#/edit') && !location.hash.startsWith('#/new')) refresh();
   });
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
+  if ('serviceWorker' in navigator) {
+    // Neue Version sofort übernehmen: sobald ein neuer Service Worker aktiv wird, einmal neu laden
+    const hadController = !!navigator.serviceWorker.controller;
+    let reloaded = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hadController || reloaded || /^#\/(edit|new|import|cook)/.test(location.hash)) return;
+      reloaded = true; location.reload();
+    });
+    navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
+      .then(reg => { reg.update(); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update(); }); })
+      .catch(() => {});
+  }
 }
 
 start();
