@@ -38,9 +38,12 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return json({ error: "Nur POST erlaubt" }, 405);
 
-  const email = Deno.env.get("BRING_EMAIL");
-  const password = Deno.env.get("BRING_PASSWORD");
-  const listName = (Deno.env.get("BRING_LIST_NAME") || "").trim();
+  // Leerzeichen und versehentliche Anführungszeichen entfernen
+  const clean = (v?: string) => (v || "").trim().replace(/^["'«»“”]+|["'«»“”]+$/g, "").trim();
+  const email = clean(Deno.env.get("BRING_EMAIL"));
+  const password = clean(Deno.env.get("BRING_PASSWORD"));
+  const listName = clean(Deno.env.get("BRING_LIST_NAME"));
+  console.log(`secrets: email=${email ? email.replace(/^(.).*(@.*)$/, "$1***$2") : "-"} pwLen=${password.length} list=${listName || "(Standard)"}`);
   if (!email || !password) {
     return json({ error: "Bring! ist noch nicht eingerichtet (BRING_EMAIL / BRING_PASSWORD fehlen in den Supabase-Secrets)." }, 500);
   }
@@ -65,9 +68,12 @@ Deno.serve(async (req) => {
     body: new URLSearchParams({ email, password }),
   });
   if (!authRes.ok) {
-    return json({ error: "Anmeldung bei Bring! fehlgeschlagen. Bitte BRING_EMAIL und BRING_PASSWORD prüfen." }, 502);
+    const body = (await authRes.text()).slice(0, 300);
+    console.log(`bring login failed status=${authRes.status} body=${body}`);
+    return json({ error: `Anmeldung bei Bring! fehlgeschlagen (Fehler ${authRes.status}). Bitte E-Mail und Passwort in den Supabase-Secrets prüfen.` }, 502);
   }
   const auth = await authRes.json();
+  console.log(`bring login ok uuid=${String(auth.uuid).slice(0, 8)} defaultList=${auth.bringListUUID ? "ja" : "nein"}`);
   const headers = {
     ...BRING_HEADERS,
     "X-BRING-USER-UUID": auth.uuid,
@@ -78,6 +84,7 @@ Deno.serve(async (req) => {
   // 2) Liste bestimmen
   const listsRes = await fetch(`${BASE}bringusers/${auth.uuid}/lists`, { headers });
   const lists: { listUuid: string; name: string }[] = listsRes.ok ? (await listsRes.json()).lists || [] : [];
+  console.log(`bring lists status=${listsRes.status} names=${lists.map((l) => l.name).join(" | ")}`);
   let list = listName
     ? lists.find((l) => l.name.toLowerCase() === listName.toLowerCase())
     : lists.find((l) => l.listUuid === auth.bringListUUID) || lists[0];
@@ -106,8 +113,10 @@ Deno.serve(async (req) => {
     }),
   });
   if (!putRes.ok) {
+    console.log(`bring put failed status=${putRes.status} body=${(await putRes.text()).slice(0, 300)}`);
     return json({ error: `Bring! hat die Artikel abgelehnt (Fehler ${putRes.status}).` }, 502);
   }
+  console.log(`bring put ok items=${items.length} list=${list.name}`);
 
   return json({ added: items.length, list: list.name });
 });
