@@ -58,7 +58,7 @@ async function translateInto(target, lang, btn, { quiet = false } = {}) {
   } finally { if (btn) btn.textContent = label; }
 }
 
-const APP_VERSION = 11;
+const APP_VERSION = 12;
 const bar = $('#bar');
 const view = $('#view');
 
@@ -761,11 +761,11 @@ function renderImport(mode) {
       <div class="field">
         <div class="lbl-row">
           <span class="lbl">Text${foto ? '' : ' <small class="muted">optional</small>'}</span>
-          ${foto ? `<button type="button" class="chip-btn primary" id="scan">📷 Scannen</button>` : ''}
-          <button type="button" class="chip-btn" data-paste="text">📋 Einfügen</button>
+          ${foto ? '' : `<button type="button" class="chip-btn" data-paste="text">📋 Einfügen</button>`}
         </div>
+        ${foto ? `<button type="button" class="btn primary scan-btn" id="scan">📷 Text scannen</button>` : ''}
         <div class="coach" id="coach" hidden></div>
-        <textarea name="text" rows="${foto ? 12 : 8}" placeholder="${foto ? 'Auf «📷 Scannen» tippen – oder kopierten Text einfügen…' : 'z. B. Instagram-Beschreibung einfügen…'}">${esc(pre.text || '')}</textarea>
+        <textarea name="text" rows="${foto ? 10 : 8}" placeholder="${foto ? 'Hier erscheint der gescannte Text…' : 'z. B. Instagram-Beschreibung einfügen…'}">${esc(pre.text || '')}</textarea>
       </div>
       ${foto ? '<input type="hidden" name="url" value="">' : ''}
       <button type="submit" class="btn primary" id="go">Rezept erkennen</button>
@@ -812,15 +812,17 @@ function renderImport(mode) {
 
   // Scannen mit der Texterkennung des Handys
   const coach = $('#coach');
-  const hideCoach = () => { if (coach) coach.hidden = true; };
+  const hideCoach = () => { if (coach) coach.hidden = true; f.text.classList.remove('scan-target'); };
   f.text.addEventListener('input', hideCoach);
   const sc = $('#scan');
   if (sc) sc.onclick = () => {
     if (isAndroid) return openLensHelp(() => pasteInto('text'));
     coach.innerHTML = isIOS
-      ? `<b>👆 Tippe jetzt nochmals ins Feld</b> und wähle im Menü <b>«Text scannen»</b> (Symbol mit Rahmen; je nach iOS unter «Automatisch ausfüllen»). Kamera aufs Rezept halten, bis der Text gelb markiert ist, dann <b>«Einsetzen»</b>.`
-      : `Auf dem iPhone: ins Feld tippen → <b>«Text scannen»</b>. Auf Android: Text mit <b>Google Lens</b> kopieren und hier einfügen.`;
+      ? `<b>1.</b> Tippe <b>ins markierte Feld</b> darunter.<br><b>2.</b> Im kleinen Menü <b>«Text scannen»</b> wählen <span class="muted">(Symbol mit Rahmen, evtl. unter «Automatisch ausfüllen»)</span>.<br><b>3.</b> Kamera aufs Rezept halten, bis der Text gelb markiert ist → <b>«Einsetzen»</b>.`
+      : `Auf dem iPhone öffnet sich hier die Kamera-Texterkennung. Auf Android den Text mit <b>Google Lens</b> kopieren.`;
     coach.hidden = false;
+    f.text.value = '';
+    f.text.classList.add('scan-target');
     f.text.focus();
     f.text.scrollIntoView({ block: 'center' });
   };

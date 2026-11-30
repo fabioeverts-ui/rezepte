@@ -389,3 +389,8 @@ html, body { overflow-x: clip; }
 .day-head .day-add { margin-left: 0; flex: none; }
 .day-empty { padding: 8px 0 2px 22px; }
 .day { min-width: 0; }
+
+.scan-btn { width: 100%; padding: 14px; font-size: 1.05rem; }
+.coach::after { display: none; }
+textarea.scan-target { border: 2px solid var(--accent) !important; animation: scanpulse 1.4s ease-in-out infinite; }
+@keyframes scanpulse { 50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 25%, transparent); } }
