@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="de-CH">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Unsere Rezepte</title>
+  <meta name="theme-color" content="#c8553d">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Rezepte">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header id="bar" class="bar"></header>
+  <div id="timers" class="timers" hidden></div>
+  <main id="view"><div class="empty"><p>Lädt…</p></div></main>
+  <nav id="tabs" class="tabs">
+    <a href="#/" data-tab="list"><span>📖</span>Rezepte</a>
+    <a href="#/plan" data-tab="plan"><span>📅</span>Wochenplan</a>
+    <a href="#/more" data-tab="more"><span>⋯</span>Mehr</a>
+  </nav>
+  <div id="sheet" class="sheet"></div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
