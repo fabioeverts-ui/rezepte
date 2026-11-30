@@ -546,7 +546,7 @@ function openPhotoHelp(textarea, onPhoto) {
     <h3>iPhone: direkt hier scannen</h3>
     <ol>
       <li>Schliesse dieses Fenster und tippe ins Feld <b>Text</b>.</li>
-      <li>Tippe nochmals ins Feld und wähle <b>«Text scannen»</b> (Symbol mit Rahmen).</li>
+      <li>Tippe nochmals ins Feld. Im Menü erscheint <b>«Text scannen»</b> (Symbol mit Rahmen) – je nach iOS-Version unter <b>«Automatisch ausfüllen»</b>.</li>
       <li>Kamera auf das Rezept halten, bis der Text markiert ist, dann <b>«Einsetzen»</b>.</li>
     </ol>
     <h3>Oder aus einem Foto</h3>
@@ -833,8 +833,10 @@ function renderImport() {
       state.draft = { description: '', ingredients: '', steps: '', tags: [], category_ids: [], favorite: false, ...draft, _for: 'new' };
       go('#/new');
     } catch (err) {
-      toast(errMsg(err), 5000);
+      toast(errMsg(err), 8000);
       btn.disabled = false; btn.textContent = 'Rezept erkennen';
+      showImpPhoto();
+      if (!f.text.value.trim()) { f.text.focus(); f.text.scrollIntoView({ block: 'center' }); }
     }
   };
 
@@ -861,9 +863,16 @@ async function buildDraft(url, text) {
     const { kind, imageUrl, ...rest } = r;
     return rest;
   }
-  const draft = { ...fromText(r.text || ''), source_url: url, imageData: r.imageData };
-  if (!draft.title) draft.title = (r.title || '').replace(/\s*[|•–-]\s*Instagram.*$/i, '').slice(0, 90);
-  if (!draft.ingredients && !draft.steps) toast('Nur wenig gefunden – ergänze den Rest oder füge den Beschreibungstext ein.', 5000);
+  // Kein Text gefunden (häufig bei Instagram): Bild merken und zum Einfügen auffordern
+  if (!String(r.text || '').trim()) {
+    if (r.imageData) { try { state.importPhoto = await compressImage(r.imageData); } catch { /* egal */ } }
+    throw new Error(`Der Beschreibungstext liess sich nicht automatisch holen${r.imageData ? ' (das Bild schon)' : ''}. Bitte im Beitrag den Text kopieren und unten ins Feld «Text» einfügen.`);
+  }
+  const draft = { ...fromText(r.text), source_url: url, imageData: r.imageData };
+  const t = (r.title || '').replace(/\s*[|•–-]?\s*Instagram.*$/i, '').replace(/^Instagram$/i, '').trim();
+  if (!draft.title && t) draft.title = t.slice(0, 90);
+  if (!draft.title) draft.title = 'Neues Rezept';
+  if (!draft.ingredients && !draft.steps) toast('Nur wenig erkannt – bitte im Formular ergänzen.', 5000);
   return draft;
 }
 

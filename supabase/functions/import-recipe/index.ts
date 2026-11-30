@@ -39,10 +39,83 @@ function stripTags(s: string): string {
 }
 
 function meta(html: string, prop: string): string | null {
-  const re1 = new RegExp(`<meta[^>]+(?:property|name)=["']${prop}["'][^>]*content=["']([^"']*)["']`, "i");
-  const re2 = new RegExp(`<meta[^>]+content=["']([^"']*)["'][^>]*(?:property|name)=["']${prop}["']`, "i");
-  const m = html.match(re1) || html.match(re2);
-  return m ? decodeEntities(m[1]) : null;
+  // Jedes <meta>-Tag einzeln prüfen; Inhalt darf Apostrophe enthalten
+  for (const tag of html.match(/<meta\b[^>]*>/gi) || []) {
+    const p = tag.match(/(?:property|name)\s*=\s*(["'])(.*?)\1/i);
+    if (!p || p[2].toLowerCase() !== prop.toLowerCase()) continue;
+    const c = tag.match(/content\s*=\s*(["'])([\s\S]*?)\1/i);
+    if (c) return decodeEntities(c[2]);
+  }
+  return null;
+}
+
+const BOT_UA = "facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)";
+
+async function getHtml(url: string, ua = UA): Promise<string> {
+  try {
+    const res = await fetch(url, {
+      headers: { "User-Agent": ua, "Accept-Language": "de-CH,de;q=0.9,en;q=0.8", "Accept": "text/html,application/xhtml+xml" },
+      redirect: "follow",
+    });
+    const html = await res.text();
+    console.log(`fetch ${new URL(url).pathname} ua=${ua.slice(0, 20)} status=${res.status} len=${html.length}`);
+    return html;
+  } catch (e) {
+    console.log(`fetch failed ${url}: ${e}`);
+    return "";
+  }
+}
+
+// ---------- Instagram ----------
+function igShortcode(url: string): string | null {
+  const m = url.match(/instagram\.com\/(?:[\w.]+\/)?(?:p|reel|reels|tv)\/([\w-]+)/i);
+  return m ? m[1] : null;
+}
+
+function jsonStr(s: string): string {
+  try { return JSON.parse(`"${s}"`); } catch { return s; }
+}
+
+// Holt Bildunterschrift und Bild über mehrere Wege und nimmt das beste Ergebnis
+async function instagram(url: string) {
+  const code = igShortcode(url);
+  const results: { text: string; image: string | null; via: string }[] = [];
+
+  if (code) {
+    // 1) Einbettungsansicht (ohne Login erreichbar)
+    const embed = await getHtml(`https://www.instagram.com/p/${code}/embed/captioned/`);
+    let text = "";
+    const j = embed.match(/"edge_media_to_caption"\s*:\s*\{\s*"edges"\s*:\s*\[\s*\{\s*"node"\s*:\s*\{\s*"text"\s*:\s*"((?:\\.|[^"\\])*)"/);
+    if (j) text = jsonStr(j[1]);
+    if (!text) {
+      const c = embed.match(/<div class="Caption"[^>]*>([\s\S]*?)<div class="CaptionComments"/i);
+      if (c) text = stripTags(c[1].replace(/<a[^>]*class="CaptionUsername"[^>]*>[\s\S]*?<\/a>/i, ""));
+    }
+    if (!text) {
+      const c2 = embed.match(/\\"caption\\":\{[^}]*?\\"text\\":\\"((?:\\\\.|[^"\\])*)\\"/);
+      if (c2) text = jsonStr(jsonStr(c2[1]));
+    }
+    let image: string | null = null;
+    const im = embed.match(/class="EmbeddedMediaImage"[^>]*src="([^"]+)"/i) || embed.match(/"display_url"\s*:\s*"([^"]+)"/);
+    if (im) image = decodeEntities(jsonStr(im[1]));
+    results.push({ text, image, via: "embed" });
+  }
+
+  // 2) Vorschau-Daten, wie sie Link-Vorschauen sehen (Facebook-Crawler)
+  for (const ua of [BOT_UA, UA]) {
+    const html = await getHtml(url, ua);
+    let text = meta(html, "og:description") || meta(html, "description") || "";
+    // "123 likes, 4 comments - user on 1. Mai: "Text"" -> nur den Text
+    const q = text.match(/:\s*["“]([\s\S]*)["”]\.?\s*$/);
+    if (q) text = q[1];
+    results.push({ text, image: meta(html, "og:image"), via: ua === BOT_UA ? "og-bot" : "og" });
+    if (text.length > 80) break;
+  }
+
+  results.forEach((r) => console.log(`instagram via=${r.via} text=${r.text.length} image=${!!r.image}`));
+  const best = results.reduce((a, b) => (b.text.length > a.text.length ? b : a), { text: "", image: null, via: "-" });
+  const image = best.image || results.find((r) => r.image)?.image || null;
+  return { text: best.text.trim(), image };
 }
 
 // ISO-8601-Dauer (z. B. PT1H30M) -> Minuten
@@ -134,16 +207,24 @@ Deno.serve(async (req) => {
     return json({ error: "Ungültiger Link" }, 400);
   }
 
-  let html = "";
-  try {
-    const res = await fetch(url, {
-      headers: { "User-Agent": UA, "Accept-Language": "de-CH,de;q=0.9,en;q=0.8" },
-      redirect: "follow",
+  // Instagram: eigener Weg
+  if (/instagram\.com/i.test(url)) {
+    const ig = await instagram(url);
+    if (!ig.text && !ig.image) {
+      return json({ error: "Instagram gibt den Beitrag nicht heraus. Bitte den Beschreibungstext kopieren und unten einfügen – zusammen mit dem Link wird dann das Bild geholt." }, 422);
+    }
+    return json({
+      kind: "text",
+      title: "",
+      text: ig.text,
+      source_url: url,
+      imageUrl: ig.image,
+      imageData: ig.image ? await fetchImageBase64(ig.image) : null,
     });
-    html = await res.text();
-  } catch {
-    return json({ error: "Seite konnte nicht geladen werden" }, 502);
   }
+
+  const html = await getHtml(url);
+  if (!html) return json({ error: "Seite konnte nicht geladen werden" }, 502);
 
   // 1) Strukturierte Rezeptdaten (schema.org/Recipe) – die meisten Rezeptseiten
   const blocks = [...html.matchAll(/<script[^>]+application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi)];
