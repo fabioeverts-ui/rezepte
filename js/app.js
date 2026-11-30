@@ -58,7 +58,7 @@ async function translateInto(target, lang, btn, { quiet = false } = {}) {
   } finally { if (btn) btn.textContent = label; }
 }
 
-const APP_VERSION = 14;
+const APP_VERSION = 16;
 const bar = $('#bar');
 const view = $('#view');
 
@@ -158,7 +158,12 @@ function route() {
   if (!state.session) return renderLogin();
   const [, page, id] = (location.hash || '#/').split('/');
   if (page !== 'cook') { releaseWakeLock(); state.cook = null; stopSpeaking(); }
+  if (page !== 'new' && page !== 'edit') state.draft = null;
   $('#sheet').classList.remove('show');
+  // Import-Foto nur innerhalb desselben Imports behalten (nicht in andere Ansichten mitnehmen)
+  const importKey = page === 'import' ? (id || 'link') : null;
+  if (page !== 'new' && importKey !== state.importMode) state.importPhoto = null;
+  if (page !== 'new') state.importMode = importKey;
   const tab = { '': 'list', plan: 'plan', more: 'more' }[page ?? ''];
   document.body.classList.toggle('with-tabs', !!tab);
   document.body.classList.toggle('cooking', page === 'cook');
@@ -240,9 +245,9 @@ function renderList() {
     renderGrid();
   };
   $('#fab').onclick = () => openSheet([
-    ['🔗  Import Link', () => go('#/import')],
-    ['📷  Import Foto', () => go('#/import/foto')],
-    ['✏️  Neu', () => { state.draft = null; go('#/new'); }],
+    ['🔗  Import Link', () => { state.importPhoto = null; state.sharePrefill = null; go('#/import'); }],
+    ['📷  Import Foto', () => { state.importPhoto = null; go('#/import/foto'); }],
+    ['✏️  Neu', () => { state.importPhoto = null; state.draft = null; go('#/new'); }],
   ]);
   renderGrid();
 }
@@ -808,7 +813,7 @@ function renderImport(mode) {
   view.innerHTML = `
     <form class="card-form" id="imp">
       ${foto ? `
-        <p class="muted small">Die Texterkennung deines Handys liest das Rezept – gedruckt oder gut lesbar von Hand geschrieben. Die App ordnet den Text danach in Titel, Zutaten und Schritte.</p>
+        <p class="muted small">Foto des Rezepts aufnehmen oder wählen. Die Texterkennung deines Handys liest den Text direkt im Foto – gedruckt oder gut lesbar von Hand geschrieben.</p>
         <div class="field">
           <div class="lbl-row"><span class="lbl">Foto des Rezepts</span>
             <button type="button" class="btn link small" id="imp-photo-rm" hidden>Entfernen</button></div>
@@ -837,7 +842,6 @@ function renderImport(mode) {
           <span class="lbl">Text${foto ? '' : ' <small class="muted">optional</small>'}</span>
           ${foto ? '' : `<button type="button" class="chip-btn" data-paste="text">📋 Einfügen</button>`}
         </div>
-        ${foto ? `<button type="button" class="btn primary scan-btn" id="scan">📷 Text scannen</button>` : ''}
         <div class="coach" id="coach" hidden></div>
         ${foto ? `<button type="button" class="btn scan-take" id="scan-take" hidden>✓ Text übernehmen</button>` : ''}
         <textarea name="text" rows="${foto ? 10 : 8}" placeholder="${foto ? 'Hier erscheint der gescannte Text…' : 'z. B. Instagram-Beschreibung einfügen…'}">${esc(pre.text || '')}</textarea>
@@ -861,13 +865,13 @@ function renderImport(mode) {
     }
   };
   showImpPhoto();
-  $('#imp-photo-rm').onclick = () => { state.importPhoto = null; showImpPhoto(); };
+  $('#imp-photo-rm').onclick = () => { state.importPhoto = null; showImpPhoto(); if (foto) startScan(); };
   const onFile = async e => {
     const fl = e.target.files[0]; if (!fl) return;
     try {
       state.importPhoto = await compressImage(fl, 2200, 0.9);   // etwas grösser, damit die Texterkennung gut liest
       showImpPhoto();
-      if (foto) startScan();
+      if (foto) { startScan(); $('#scan-wrap').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
     } catch (err) { toast(errMsg(err)); }
   };
   ['#imp-file', '#imp-file2'].forEach(sel => { const el = $(sel); if (el) el.onchange = onFile; });
@@ -915,18 +919,16 @@ function renderImport(mode) {
 
   function startScan() {
     if (!coach) return;
-    if (!state.importPhoto) { $('#imp-file').click(); return; }
+    if (!state.importPhoto) { coach.hidden = true; take.hidden = true; return; }
     scanning = true;
     navigator.clipboard?.readText?.().then(t => { lastClip = (t || '').trim(); }).catch(() => {});
     coach.innerHTML = isAndroid
-      ? `<b>1.</b> Halte den Finger <b>auf das Foto</b> oben und wähle <b>«Mit Google Lens suchen»</b>.<br><b>2.</b> In Lens auf <b>«Text»</b> → <b>«Alles auswählen»</b> → <b>«Kopieren»</b>.<br><b>3.</b> Zurück in die App – der Text wird übernommen. Sonst auf <b>«✓ Text übernehmen»</b> tippen.`
-      : `<b>1.</b> Halte den Finger <b>auf den Text im Foto</b> oben, bis er markiert wird.<br><b>2.</b> <b>«Alle auswählen»</b> → <b>«Kopieren»</b> <span class="muted">(oder die Markierung mit den Griffen über den ganzen Text ziehen)</span>.<br><b>3.</b> Auf <b>«✓ Text übernehmen»</b> tippen.`;
+      ? `<b>Schritt 1 – Text im Foto markieren und kopieren:</b> Foto oben gedrückt halten → <b>«Mit Google Lens suchen»</b> → <b>«Text»</b> → <b>«Alles auswählen»</b> → <b>«Kopieren»</b>.<br><b>Schritt 2 – übernehmen:</b> Zurück in die App und auf <b>«✓ Text übernehmen»</b> tippen – der Text wird ins Textfeld eingefügt.`
+      : `<b>Schritt 1 – Text im Foto markieren und kopieren:</b> Finger auf den Text im Foto oben halten, bis er markiert ist → <b>«Alle auswählen»</b> → <b>«Kopieren»</b>.<br><b>Schritt 2 – übernehmen:</b> Auf <b>«✓ Text übernehmen»</b> tippen – der Text wird ins Textfeld eingefügt.`;
     coach.hidden = false;
     take.hidden = false;
-    $('#scan-wrap').scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
-  const sc = $('#scan');
-  if (sc) sc.onclick = startScan;
+  if (foto) startScan();
   if (take) take.onclick = () => fillFromClipboard();
   // Android: nach der Rückkehr aus Google Lens automatisch übernehmen
   if (foto) {
