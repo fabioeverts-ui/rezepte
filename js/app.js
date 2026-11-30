@@ -58,7 +58,7 @@ async function translateInto(target, lang, btn, { quiet = false } = {}) {
   } finally { if (btn) btn.textContent = label; }
 }
 
-const APP_VERSION = 13;
+const APP_VERSION = 14;
 const bar = $('#bar');
 const view = $('#view');
 
@@ -543,6 +543,69 @@ function openBring(items, subtitle = '') {
 const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const isAndroid = /Android/i.test(navigator.userAgent);
 
+// ---------------- Rezeptbild aus dem Web ----------------
+async function blobFromDataUrl(du) { return compressImage(du); }
+
+function openWebImage(title, onImage) {
+  const q = encodeURIComponent(`${(title || '').trim()} Rezept`.trim());
+  const s = $('#sheet');
+  s.innerHTML = `
+    <div class="sheet-panel form-panel">
+      <b>Bild aus dem Web</b>
+      <a class="btn" id="wi-search" href="https://www.google.com/search?tbm=isch&q=${q}" target="_blank" rel="noopener">🔍 Im Browser nach Bildern suchen</a>
+      <p class="muted small">Im Browser ein Bild gedrückt halten → <b>«Kopieren»</b> (Bild) oder <b>«Link kopieren»</b> bzw. «Bildadresse kopieren». Dann zurück in die App:</p>
+      <button class="btn primary" id="wi-paste">📋 Kopiertes Bild einfügen</button>
+      <div class="field">
+        <span class="lbl">… oder Link zum Bild bzw. zur Webseite</span>
+        <div class="inline-add">
+          <input id="wi-url" type="url" inputmode="url" placeholder="https://…">
+          <button class="btn small" id="wi-load">Laden</button>
+        </div>
+      </div>
+      <p class="muted small">Bitte nur Bilder für euren privaten Gebrauch übernehmen.</p>
+      <button class="sheet-item cancel" id="wi-x">Abbrechen</button>
+    </div>`;
+  s.classList.add('show');
+  const close = () => s.classList.remove('show');
+  s.onclick = e => { if (e.target === s) close(); };
+  $('#wi-x').onclick = close;
+
+  const fromUrl = async (url, btn) => {
+    if (!/^https?:\/\//i.test(url || '')) return toast('Bitte einen gültigen Link (https://…) eingeben.');
+    const label = btn.textContent; btn.disabled = true; btn.textContent = 'Lädt…';
+    try { const du = await state.api.fetchImage(url); onImage(await blobFromDataUrl(du)); close(); }
+    catch (e) { toast(errMsg(e), 6000); }
+    finally { btn.disabled = false; btn.textContent = label; }
+  };
+  $('#wi-load').onclick = () => fromUrl($('#wi-url').value.trim(), $('#wi-load'));
+  $('#wi-url').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('#wi-load').click(); } };
+
+  $('#wi-paste').onclick = async () => {
+    const btn = $('#wi-paste');
+    // 1) Bild direkt aus der Zwischenablage
+    try {
+      if (navigator.clipboard?.read) {
+        for (const item of await navigator.clipboard.read()) {
+          const type = item.types.find(t => t.startsWith('image/'));
+          if (type) { onImage(await compressImage(await item.getType(type))); close(); return; }
+          if (item.types.includes('text/plain')) {
+            const t = (await (await item.getType('text/plain')).text()).trim();
+            const url = (t.match(/https?:\/\/\S+/) || [])[0];
+            if (url) return fromUrl(url, btn);
+          }
+        }
+      }
+    } catch { /* weiter mit Text */ }
+    // 2) Link als Text
+    try {
+      const t = (await navigator.clipboard.readText()).trim();
+      const url = (t.match(/https?:\/\/\S+/) || [])[0];
+      if (url) return fromUrl(url, btn);
+      toast('In der Zwischenablage ist kein Bild und kein Link.');
+    } catch { toast('Zugriff auf die Zwischenablage nicht möglich – Link bitte unten eingeben.'); }
+  };
+}
+
 // ---------------- Bearbeiten ----------------
 function renderEdit(id) {
   const existing = id ? state.recipes.find(x => x.id === id) : null;
@@ -567,7 +630,10 @@ function renderEdit(id) {
         <span class="photo-hint">📷 Foto hinzufügen</span>
         <input type="file" accept="image/*" id="file">
       </div>
-      <button type="button" class="btn link small" id="rmphoto" hidden>Foto entfernen</button>
+      <div class="photo-actions">
+        <button type="button" class="btn small" id="webphoto">🌐 Bild aus dem Web</button>
+        <button type="button" class="btn link small" id="rmphoto" hidden>Foto entfernen</button>
+      </div>
       ${recipeLang(d) !== 'de' ? `<button type="button" class="btn tr-btn" id="trbtn">🌐 Auf Deutsch übersetzen (erkannt: ${LANG_NAMES[recipeLang(d)]})</button>` : ''}
 
       <label>Titel *<input name="title" required value="${esc(d.title)}" placeholder="z. B. Kürbissuppe"></label>
@@ -635,6 +701,9 @@ function renderEdit(id) {
     catch (err) { toast(errMsg(err)); }
   };
   rm.onclick = () => { d.imageBlob = null; d.removeImage = true; showPhoto(); };
+  $('#webphoto').onclick = () => openWebImage(f.title.value || d.title, async blob => {
+    d.imageBlob = blob; d.removeImage = false; showPhoto(); toast('Bild übernommen ✓');
+  });
 
   const drawCats = () => {
     $('#ecats').innerHTML = state.categories.map(c =>

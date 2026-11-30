@@ -120,6 +120,8 @@ Tippe in der Rezeptliste auf **+**. Es gibt drei Möglichkeiten:
 
 **✏️ Neu:** Ein leeres Formular, um das Rezept von Hand einzutippen.
 
+**Rezeptbild aus dem Web:** Im Formular unter dem Foto auf **🌐 Bild aus dem Web** tippen. Dort kannst du im Browser nach Bildern suchen (mit dem Rezepttitel), ein Bild gedrückt halten und **«Kopieren»** oder **«Link kopieren»** wählen und in der App **📋 Kopiertes Bild einfügen** tippen. Alternativ einen Link zum Bild oder zur Webseite eingeben, dann nimmt die App das Vorschaubild der Seite. Bitte nur Bilder für euren privaten Gebrauch übernehmen.
+
 Nach dem Erkennen siehst du immer zuerst das Formular. Dort kannst du alles prüfen, Kategorien wählen und speichern.
 
 ---

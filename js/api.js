@@ -119,6 +119,16 @@ async function supabaseApi() {
       return data;
     },
 
+    async fetchImage(imageUrl) {
+      const { data, error } = await sb.functions.invoke('import-recipe', { body: { imageUrl } });
+      if (error) {
+        let msg = 'Bild konnte nicht geladen werden.';
+        try { msg = (await error.context.json()).error || msg; } catch { /* ignore */ }
+        throw new Error(msg);
+      }
+      return data.imageData;
+    },
+
     async addToBring(items) {
       const { data, error } = await sb.functions.invoke('bring', { body: { items } });
       if (error) {
@@ -220,6 +230,14 @@ function demoApi() {
     },
     async imageUrls(paths) {
       const out = {}; for (const p of paths) if (db.images[p]) out[p] = db.images[p]; return out;
+    },
+    async fetchImage(url) {
+      try {
+        const res = await fetch(url);
+        const b = await res.blob();
+        if (!b.type.startsWith('image/')) throw new Error();
+        return await blobToDataUrl(b);
+      } catch { throw new Error('Im Demo-Modus geht nur «Bild einfügen» – Links funktionieren erst mit Supabase.'); }
     },
     async addToBring() {
       throw new Error('Bring! funktioniert erst, wenn Supabase und die Bring!-Funktion eingerichtet sind.');

@@ -209,12 +209,26 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "Nur POST erlaubt" }, 405);
 
   let url: string;
+  let imageOnly = false;
   try {
-    ({ url } = await req.json());
+    const body = await req.json();
+    url = body.url || body.imageUrl;
+    imageOnly = !!body.imageUrl;
     const u = new URL(url);
     if (!/^https?:$/.test(u.protocol)) throw new Error();
   } catch {
     return json({ error: "Ungültiger Link" }, 400);
+  }
+
+  // Nur ein Bild holen (Rezeptbild aus dem Web): direkt als Bild, sonst Vorschaubild der Seite
+  if (imageOnly) {
+    let imageData = await fetchImageBase64(url);
+    if (!imageData) {
+      const page = await getHtml(url);
+      const og = meta(page, "og:image") || meta(page, "twitter:image");
+      if (og) imageData = await fetchImageBase64(new URL(og, url).href);
+    }
+    return imageData ? json({ imageData }) : json({ error: "Unter diesem Link wurde kein Bild gefunden." }, 422);
   }
 
   // Instagram: eigener Weg
