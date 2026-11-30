@@ -58,7 +58,7 @@ async function translateInto(target, lang, btn, { quiet = false } = {}) {
   } finally { if (btn) btn.textContent = label; }
 }
 
-const APP_VERSION = 16;
+const APP_VERSION = 17;
 const bar = $('#bar');
 const view = $('#view');
 
@@ -631,12 +631,12 @@ function renderEdit(id) {
 
   view.innerHTML = `
     <form class="card-form" id="ef">
-      <div class="photo" id="photo" data-img="${esc(d.imageBlob ? '' : d.image_path || '')}">
+      <button type="button" class="photo" id="photo" data-img="${esc(d.imageBlob ? '' : d.image_path || '')}" aria-label="Foto hinzufügen">
         <span class="photo-hint">📷 Foto hinzufügen</span>
-        <input type="file" accept="image/*" id="file">
-      </div>
+      </button>
+      <input type="file" accept="image/*" id="file-lib" hidden>
+      <input type="file" accept="image/*" capture="environment" id="file-cam" hidden>
       <div class="photo-actions">
-        <button type="button" class="btn small" id="webphoto">🌐 Bild aus dem Web</button>
         <button type="button" class="btn link small" id="rmphoto" hidden>Foto entfernen</button>
       </div>
       ${recipeLang(d) !== 'de' ? `<button type="button" class="btn tr-btn" id="trbtn">🌐 Auf Deutsch übersetzen (erkannt: ${LANG_NAMES[recipeLang(d)]})</button>` : ''}
@@ -700,15 +700,22 @@ function renderEdit(id) {
   }
   showPhoto();
 
-  $('#file').onchange = async e => {
-    const file = e.target.files[0]; if (!file) return;
+  const onPhotoFile = async e => {
+    const file = e.target.files[0]; e.target.value = ''; if (!file) return;
+    if (file.type && !file.type.startsWith('image/')) return toast('Bitte eine Bilddatei wählen.');
     try { d.imageBlob = await compressImage(file); d.removeImage = false; showPhoto(); }
     catch (err) { toast(errMsg(err)); }
   };
+  ['#file-lib', '#file-cam'].forEach(sel => $(sel).onchange = onPhotoFile);
   rm.onclick = () => { d.imageBlob = null; d.removeImage = true; showPhoto(); };
-  $('#webphoto').onclick = () => openWebImage(f.title.value || d.title, async blob => {
-    d.imageBlob = blob; d.removeImage = false; showPhoto(); toast('Bild übernommen ✓');
-  });
+  // Eigenes Auswahlfenster (das Fenster von iOS lässt sich nicht erweitern)
+  photo.onclick = () => openSheet([
+    ['📷  Foto aufnehmen', () => $('#file-cam').click()],
+    ['🖼  Fotomediathek oder Datei', () => $('#file-lib').click()],
+    ['🌐  Bild aus dem Web', () => openWebImage(f.title.value || d.title, async blob => {
+      d.imageBlob = blob; d.removeImage = false; showPhoto(); toast('Bild übernommen ✓');
+    })],
+  ]);
 
   const drawCats = () => {
     $('#ecats').innerHTML = state.categories.map(c =>
