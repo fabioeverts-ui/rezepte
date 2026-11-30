@@ -58,7 +58,14 @@ async function translateInto(target, lang, btn, { quiet = false } = {}) {
   } finally { if (btn) btn.textContent = label; }
 }
 
-const APP_VERSION = 17;
+const APP_VERSION = 18;
+// Teilen-Symbol im Stil des jeweiligen Systems (eigene Zeichnung)
+function shareIcon() {
+  return /Android/i.test(navigator.userAgent)
+    ? `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="2.6"/><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="19" r="2.6"/><path d="M8.3 10.8l7.4-4.3M8.3 13.2l7.4 4.3"/></svg>`
+    : `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M8 6.8L12 3l4 3.8"/><path d="M8.5 10H6.5a1.5 1.5 0 0 0-1.5 1.5v8A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5v-8A1.5 1.5 0 0 0 17.5 10h-2"/></svg>`;
+}
+
 const bar = $('#bar');
 const view = $('#view');
 
@@ -338,7 +345,7 @@ function renderDetail(id) {
 
   setBar({
     back: '#/', title: '',
-    actions: `<button class="icon-btn" id="share" aria-label="Teilen">↗</button>
+    actions: `<button class="icon-btn share-btn" id="share" aria-label="Teilen">${shareIcon()}</button>
               <button class="icon-btn ${r.favorite ? 'star-on' : ''}" id="fav" aria-label="Favorit">${r.favorite ? '★' : '☆'}</button>
               <button class="icon-btn" id="edit" aria-label="Bearbeiten">✎</button>`,
   });

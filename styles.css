@@ -406,3 +406,6 @@ textarea.scan-target { border: 2px solid var(--accent) !important; animation: sc
 
 button.photo { width: 100%; padding: 0; font: inherit; cursor: pointer; color: inherit; }
 .photo-actions:has(#rmphoto[hidden]) { display: none; }
+
+.share-btn { display: grid; place-items: center; color: var(--text); }
+.share-btn svg { display: block; }
